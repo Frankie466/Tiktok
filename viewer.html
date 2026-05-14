@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📋 TikTok Credentials Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0b0a1a;
+            font-family: 'Segoe UI', system-ui, monospace;
+            padding: 2rem;
+            color: #eee;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: #14122b;
+            border-radius: 2rem;
+            padding: 2rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+            color: #ffb347;
+        }
+        .sub {
+            color: #9a9fd0;
+            margin-bottom: 2rem;
+            border-left: 3px solid #ff6b4a;
+            padding-left: 1rem;
+        }
+        .controls {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+            align-items: center;
+        }
+        button {
+            background: #2a2748;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 2rem;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #ff6b4a;
+            color: #0b0a1a;
+        }
+        .badge {
+            background: #1f1c3a;
+            border-radius: 2rem;
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #0e0c22;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 0.9rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #2a2748;
+        }
+        th {
+            background: #1d1a3b;
+            color: #ffc48a;
+        }
+        tr:hover {
+            background: #1f1c42;
+        }
+        .timestamp {
+            font-family: monospace;
+            font-size: 0.8rem;
+        }
+        .password {
+            font-family: monospace;
+            background: #00000055;
+            padding: 0.2rem 0.4rem;
+            border-radius: 0.5rem;
+        }
+        .empty {
+            text-align: center;
+            padding: 2rem;
+            color: #aaa;
+        }
+        footer {
+            margin-top: 2rem;
+            font-size: 0.7rem;
+            text-align: center;
+            color: #5a5f8a;
+        }
+        .refresh-indicator {
+            background: #25f4ee20;
+            border-radius: 1rem;
+            padding: 0.2rem 0.8rem;
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📋 Stored Credentials – TikTok Booster</h1>
+    <div class="sub">Live feed from your Google Form &nbsp;🔒 (private dashboard)</div>
+
+    <div class="controls">
+        <button id="refreshBtn">🔄 Refresh now</button>
+        <div class="badge" id="recordCount">Loading entries...</div>
+        <div class="refresh-indicator" id="lastUpdate">—</div>
+    </div>
+
+    <div style="overflow-x: auto;">
+        <table id="dataTable">
+            <thead>
+                <tr><th>⏱️ Timestamp</th><th>📱 Email / phone</th><th>🔑 Password</th></tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="3" class="empty">Loading credentials from Google Sheet...</td></tr>
+            </tbody>
+        建成
+    </div>
+    <footer>
+        ✅ This dashboard auto‑refreshes every 30 seconds. New submissions appear instantly.<br>
+        💡 Bookmark this page or save this HTML file – you can open it anytime, anywhere.
+    </footer>
+</div>
+
+<script>
+    // █████████████████████████████████████████████████████████████████████
+    // 🔽 YOUR PUBLISHED CSV LINK IS ALREADY EMBEDDED BELOW
+    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTLa8peEj9o-QTP3dcGHhtwX4pJjmiLM6BWJhe8a34Zj9ZSKdFsPuHqJQDmaM6gsswe_ZQwhQSgYn6t/pub?output=csv";
+    // █████████████████████████████████████████████████████████████████████
+
+    async function fetchAndDisplay() {
+        try {
+            const response = await fetch(CSV_URL);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const csvText = await response.text();
+            
+            const rows = csvText.split(/\r?\n/).filter(row => row.trim().length > 0);
+            if (rows.length < 2) {
+                document.getElementById('tableBody').innerHTML = '<tr><td colspan="3" class="empty">📭 No credentials yet. Submit some from the TikTok booster page.</td></tr>';
+                document.getElementById('recordCount').innerText = `0 entries`;
+                return;
+            }
+
+            // headers: first row should be Timestamp, Email/phone, Password (as per your form)
+            // we assume columns: [0]=Timestamp, [1]=Email/phone, [2]=Password
+            const dataRows = rows.slice(1);
+            // sort newest first (by timestamp descending)
+            dataRows.sort((a,b) => {
+                const timeA = a.split(',')[0].replace(/^"|"$/g, '');
+                const timeB = b.split(',')[0].replace(/^"|"$/g, '');
+                return new Date(timeB) - new Date(timeA);
+            });
+            
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            let validCount = 0;
+            for (let row of dataRows) {
+                const cols = row.split(',').map(c => c.replace(/^"|"$/g, ''));
+                if (cols.length < 3) continue;
+                const timestamp = cols[0] || '';
+                const identifier = cols[1] || '';
+                const password = cols[2] || '';
+                if (!identifier && !password) continue; // skip empty rows
+                validCount++;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="timestamp">${escapeHtml(timestamp)}</td>
+                    <td>${escapeHtml(identifier)}</td>
+                    <td><span class="password">${escapeHtml(password)}</span></td>
+                `;
+                tbody.appendChild(tr);
+            }
+            
+            document.getElementById('recordCount').innerHTML = `${validCount} credential(s) stored`;
+            document.getElementById('lastUpdate').innerHTML = `🕒 last update: ${new Date().toLocaleTimeString()}`;
+            
+            if (validCount === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="empty">✨ No submissions yet. Use your TikTok booster form!</td></tr>';
+            }
+        } catch (err) {
+            console.error(err);
+            document.getElementById('tableBody').innerHTML = '<tr><td colspan="3" class="empty">❌ Failed to load CSV. Check your internet connection and make sure the Google Sheet is still published (File → Share → Publish to web).</td></tr>';
+            document.getElementById('recordCount').innerText = `Error loading`;
+        }
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+    
+    document.getElementById('refreshBtn').addEventListener('click', () => fetchAndDisplay());
+    fetchAndDisplay();
+    setInterval(fetchAndDisplay, 30000);
+</script>
+</body>
+</html>
